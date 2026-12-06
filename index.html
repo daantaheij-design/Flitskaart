@@ -52,6 +52,7 @@ button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 @keyframes pulse{to{opacity:.75}}
 #map{flex:1;background:#1a1d22}
 .leaflet-container{background:#1a1d22;font-family:Inter,sans-serif}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
 .me{width:20px;height:20px;border-radius:50%;background:#2d8cff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(45,140,255,.3)}
 .pin{width:26px;height:26px;border-radius:50%;background:var(--red);border:3px solid #fff;display:grid;place-items:center;color:#fff;font:800 13px sans-serif}
 .pin.mine{background:#ff8a00}
@@ -95,7 +96,7 @@ button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 <script>
 {
 const $=id=>document.getElementById(id);
-const OVERPASS='https://overpass-api.de/api/interpreter';
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];let ovIdx=0;
 const NL={'NL:urban':50,'NL:rural':80,'NL:motorway':100,'NL:living_street':15,'NL:zone30':30};
 let map,meMk,camLayer,mine=[],cams=[],pos=null,limit=null,sound=true,follow=true,demo=false;
 let lastWayQ=null,lastCamQ=null,wayBusy=false,camBusy=false,prevFix=null,beepAt=0,ctx=null,wake=null;
@@ -118,8 +119,8 @@ function beep(f=880,ms=180,n=1){if(!sound||!ctx)return;for(let i=0;i<n;i++){cons
 function initMap(c){
   map=L.map('map',{zoomControl:false,attributionControl:true}).setView(c,16);
   let tilesOk=false,tileErr=0;
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,
-    attribution:'© OpenStreetMap, © CARTO'}).on('tileload',()=>{tilesOk=true}).on('tileerror',()=>{
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,
+    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).on('tileload',()=>{tilesOk=true}).on('tileerror',()=>{
       if(!tilesOk&&++tileErr===4)setStatus('De kaart kan hier niet laden. Open de app via een https-link in Safari of Chrome.')}).addTo(map);
   meMk=L.marker(c,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[20,20]})}).addTo(map);
   camLayer=L.layerGroup().addTo(map);
@@ -133,8 +134,11 @@ function drawCams(){camLayer.clearLayers();
 }
 function save(){try{localStorage.setItem('flitskaart-mine',JSON.stringify(mine))}catch(e){}}
 
-async function overpass(q){const r=await fetch(OVERPASS,{method:'POST',body:'data='+encodeURIComponent(q)});
-  if(!r.ok)throw new Error(r.status);return r.json()}
+async function overpass(q){let err;
+  for(let k=0;k<OVERPASS.length;k++){const url=OVERPASS[(ovIdx+k)%OVERPASS.length];
+    try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
+      if(!r.ok)throw new Error(r.status);const j=await r.json();ovIdx=(ovIdx+k)%OVERPASS.length;return j}catch(e){err=e}}
+  throw err}
 
 async function fetchLimit(p){if(wayBusy)return;if(lastWayQ&&dist(lastWayQ,p)<60)return;wayBusy=true;lastWayQ=p;
   try{const j=await overpass(`[out:json][timeout:10];way(around:30,${p[0]},${p[1]})[highway][highway!~"footway|cycleway|path|steps|pedestrian"];out tags geom;`);
@@ -144,13 +148,13 @@ async function fetchLimit(p){if(wayBusy)return;if(lastWayQ&&dist(lastWayQ,p)<60)
     if(best){limit=parseMax(best.tags.maxspeed);$('road').textContent=best.tags.name||best.tags.ref||'Max. snelheid'}
     else{limit=null;$('road').textContent='Geen weg gevonden'}
     showLimit();setStatus('Wegdata bijgewerkt.');
-  }catch(e){setStatus('Kon de maximumsnelheid niet ophalen. Opnieuw bij de volgende stap.');lastWayQ=null}
+  }catch(e){setStatus('Kon de maximumsnelheid niet ophalen, ik probeer het zo opnieuw.');lastWayQ=null;setTimeout(()=>pos&&fetchLimit(pos),15000)}
   wayBusy=false}
 
 async function fetchCams(p){if(camBusy)return;if(lastCamQ&&dist(lastCamQ,p)<1500)return;camBusy=true;lastCamQ=p;
-  try{const j=await overpass(`[out:json][timeout:15];(node(around:5000,${p[0]},${p[1]})[highway=speed_camera];node(around:5000,${p[0]},${p[1]})[enforcement=maxspeed];);out;`);
+  try{const j=await overpass(`[out:json][timeout:15];(node(around:5000,${p[0]},${p[1]})[highway=speed_camera];);out;`);
     cams=j.elements.filter(e=>e.lat).map(e=>({p:[e.lat,e.lon],max:parseMax(e.tags&&e.tags.maxspeed)}));drawCams();updateCam();
-  }catch(e){setStatus('Kon de flitsers niet ophalen.');lastCamQ=null}
+  }catch(e){setStatus('Kon de flitsers niet ophalen, ik probeer het zo opnieuw.');lastCamQ=null;setTimeout(()=>pos&&fetchCams(pos),20000)}
   camBusy=false}
 
 function showLimit(){const s=$('sign');
