@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#121418">
+<meta name="theme-color" content="#0f2a44">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,87 +12,111 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: rustig, direct, in één oogopslag leesbaar tijdens het rijden
-   IDEA: navigatiescherm: kaart kantelt en draait mee, auto-pijl onderin
-   PICTURE: schuine 3D-kaart over het hele scherm
-   COLOUR and TYPE: kaartkleuren, wit paneel, bord-rood #e8251a, waarschuwingsgeel #ffcc00; Inter Tight
-   LAYOUT: kaart volledig, melding boven, snelheid + bord linksonder, knoppen onder */
-:root{--ink:#16181b;--mute:#5f666e;--red:#e8251a;--yel:#ffcc00;--ok:#1a8f4c}
+/* VOICE: rustig, strak, in één oogopslag leesbaar tijdens het rijden
+   IDEA: navigatiescherm: rustige kaart, dikke blauwe route, auto-pijl op de weg
+   PICTURE: gekantelde kaart zonder ruis, alleen wegen, route en flitsers
+   COLOUR and TYPE: nachtblauw #0f2a44 kaarten, route #2d8cff, bord-rood #e8251a, flitsgeel #ffcc00; Inter Tight
+   LAYOUT: aanwijzing boven, flitser eronder, snelheid + bord linksonder, aankomst onderin */
+:root{--navy:#0f2a44;--ink:#16181b;--mute:#5f666e;--red:#e8251a;--yel:#ffcc00;--blue:#2d8cff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{background:#e9e5dc;color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif;overflow:hidden}
+body{background:#eef0f2;color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif;overflow:hidden}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-button{font:600 16px Inter,sans-serif;min-height:48px;border-radius:24px;border:0;padding:0 18px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25)}
-button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button{font:600 16px Inter,sans-serif;min-height:48px;border-radius:14px;border:0;padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.card{border-radius:18px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 </style>
 </head>
 <body>
+<div id="map" style="position:fixed;inset:0"></div>
+
 <style>
-#map{position:fixed;inset:0}
 .top{position:fixed;left:10px;right:10px;top:max(env(safe-area-inset-top),10px);z-index:5;display:flex;flex-direction:column;gap:8px}
-.banner{background:#0f5b3a;color:#fff;border-radius:16px;padding:12px 16px;display:flex;align-items:center;gap:14px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
-.banner b{font:800 26px/1 'Inter Tight',sans-serif;white-space:nowrap}
-.banner span{font-size:15px;opacity:.9}
-.banner.near{background:var(--yel);color:#111}
-.banner.red{background:var(--red);color:#fff;animation:pulse .8s infinite alternate}
+.search{background:#fff;padding:6px}
+.search input{width:100%;font:16px Inter,sans-serif;border:0;background:#f1f3f5;border-radius:12px;padding:12px 14px;min-height:48px}
+.res{list-style:none;margin:0;padding:0}
+.res button{width:100%;text-align:left;background:none;border-radius:10px;padding:8px 10px;min-height:52px;display:block}
+.res button small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.nav{background:var(--navy);color:#fff;padding:12px 14px;display:none;align-items:center;gap:14px}
+.nav.on{display:flex}
+.nav svg{flex:none;width:52px;height:52px}
+.nav b{display:block;font:800 30px/1 'Inter Tight',sans-serif;font-variant-numeric:tabular-nums}
+.nav span{display:block;font-size:17px;margin-top:4px;line-height:1.25}
+.cam{background:var(--yel);color:#111;padding:10px 14px;display:none;align-items:center;gap:12px}
+.cam.on{display:flex}
+.cam i{flex:none;width:40px;height:40px;border-radius:50%;background:#111;color:var(--yel);display:grid;place-items:center;font:800 18px 'Inter Tight',sans-serif;font-style:normal}
+.cam b{font:800 22px/1 'Inter Tight',sans-serif}
+.cam.over{background:var(--red);color:#fff;animation:pulse .7s infinite alternate}
 @keyframes pulse{to{opacity:.8}}
-.status{align-self:flex-start;background:rgba(255,255,255,.92);border-radius:12px;padding:6px 10px;font-size:13px;color:var(--mute);display:none}
+.status{align-self:flex-start;background:rgba(255,255,255,.95);border-radius:12px;padding:6px 10px;font-size:13px;color:var(--mute);display:none;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .status.on{display:block}
 </style>
 <div class="top">
-  <div id="banner" class="banner"><b id="cam">–</b><span id="camlbl">Flitsers zoeken…</span></div>
+  <div id="searchCard" class="card search">
+    <input id="q" type="search" placeholder="Waar wil je heen?" autocomplete="off" enterkeyhint="search" aria-label="Bestemming zoeken">
+    <ul id="res" class="res"></ul>
+  </div>
+  <div id="nav" class="card nav" aria-live="polite"><svg id="arrow" viewBox="0 0 52 52"></svg><div><b id="navDist"></b><span id="navTxt"></span></div></div>
+  <div id="cam" class="card cam" role="alert"><i>F</i><div><b id="camDist"></b><div id="camTxt"></div></div></div>
   <div id="status" class="status"></div>
 </div>
 
 <style>
-.hud{position:fixed;left:12px;bottom:calc(max(env(safe-area-inset-bottom),12px) + 64px);z-index:5;display:flex;align-items:flex-end;gap:10px}
-.spd{width:96px;height:96px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.3);transition:background .2s,color .2s}
-.spd b{font:800 40px/1 'Inter Tight',sans-serif;font-variant-numeric:tabular-nums}
+.hud{position:fixed;left:12px;z-index:5;display:flex;align-items:flex-end;gap:10px;bottom:var(--hb,96px)}
+.spd{width:92px;height:92px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.spd b{font:800 38px/1 'Inter Tight',sans-serif;font-variant-numeric:tabular-nums}
 .spd small{font-size:12px;color:var(--mute)}
 .spd.over{background:var(--red);color:#fff}.spd.over small{color:#fff}
-.sign{width:66px;height:66px;border-radius:50%;background:#fff;border:8px solid var(--red);display:grid;place-items:center;font:800 24px 'Inter Tight',sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3)}
-.sign.none{border-color:#9aa1a9;color:#9aa1a9}
-.road{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(env(safe-area-inset-bottom),12px) + 64px);z-index:4;background:rgba(22,24,27,.85);color:#fff;border-radius:12px;padding:6px 12px;font-size:14px;max-width:45vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:60px}
-.road:empty{display:none}
-.bar{position:fixed;left:12px;right:12px;bottom:max(env(safe-area-inset-bottom),12px);z-index:5;display:flex;gap:8px}
-.bar button{flex:1;background:#fff;color:var(--ink)}
-.bar .rep{background:#ff8a00;color:#1d0f00;flex:1.6}
-.recenter{position:fixed;right:12px;bottom:calc(max(env(safe-area-inset-bottom),12px) + 64px);z-index:5;background:#fff;color:#1a73e8;display:none}
+.sign{width:64px;height:64px;border-radius:50%;background:#fff;border:8px solid var(--red);display:grid;place-items:center;font:800 23px 'Inter Tight',sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.sign.none{border-color:#b5bbc1;color:#9aa1a9}
+.recenter{position:fixed;right:12px;z-index:5;bottom:var(--hb,96px);background:#fff;color:#1a73e8;display:none;box-shadow:0 4px 16px rgba(0,0,0,.3)}
 .recenter.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.18);padding:12px 12px max(env(safe-area-inset-bottom),12px)}
+.eta{display:none;align-items:center;gap:12px;margin-bottom:10px}
+.eta.on{display:flex}
+.eta div{flex:1}
+.eta b{font:800 24px/1 'Inter Tight',sans-serif;color:#0b7a3b}
+.eta span{display:block;color:var(--mute);font-size:14px;margin-top:3px}
+.eta button{background:#fde8e7;color:var(--red)}
+.row{display:flex;gap:8px}
+.row button{flex:1;background:#f1f3f5;color:var(--ink)}
+.row .rep{background:#ff8a00;color:#1d0f00;flex:1.5}
+.road{font-size:13px;color:var(--mute);text-align:center;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.road:empty{display:none}
 </style>
 <div class="hud" aria-live="polite">
   <div id="spdBox" class="spd"><b id="spd">0</b><small>km/u</small></div>
   <div id="sign" class="sign none">–</div>
 </div>
-<div id="road" class="road"></div>
 <button id="center" class="recenter">Centreer</button>
-<div class="bar">
-  <button class="rep" id="report">+ Flitser melden</button>
-  <button id="mute">Geluid uit</button>
+<div id="sheet" class="sheet">
+  <div id="eta" class="eta"><div><b id="etaTime"></b><span id="etaRest"></span></div><button id="stop">Stoppen</button></div>
+  <div class="row"><button class="rep" id="report">+ Flitser melden</button><button id="mute">Geluid: aan</button></div>
+  <div id="road" class="road"></div>
 </div>
 
 <style>
-.car{width:44px;height:44px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
-.pin{width:30px;height:30px;border-radius:50%;background:var(--red);border:3px solid #fff;display:grid;place-items:center;color:#fff;font:800 14px sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.car{width:46px;height:46px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.pin{width:32px;height:32px;border-radius:50%;background:var(--yel);border:3px solid #111;display:grid;place-items:center;color:#111;font:800 14px sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 .pin.mine{background:#ff8a00}
-.maplibregl-popup-content button{box-shadow:none;background:#f1f1f1;min-height:40px}
-.start{position:fixed;inset:0;background:rgba(18,20,24,.96);color:#fff;display:grid;place-items:center;z-index:50;padding:24px}
+.flag{width:22px;height:22px;border-radius:50%;background:#e8251a;border:4px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.maplibregl-popup-content button{background:#f1f3f5;min-height:40px}
+.start{position:fixed;inset:0;background:var(--navy);color:#fff;display:grid;place-items:center;z-index:50;padding:24px}
 .start>div{max-width:420px;text-align:center}
-.start h1{font:800 40px/1.05 'Inter Tight',sans-serif;margin:0 0 12px}
-.start p{color:#b8bec5;margin:0 0 20px}
+.start h1{font:800 42px/1.05 'Inter Tight',sans-serif;margin:0 0 12px}
+.start p{color:#c3cfdb;margin:0 0 20px}
 .start button{width:100%;margin-top:10px}
 .start .go{background:#2ecc71;color:#06210f}
-.start .ghost{background:#2a2e35;color:#fff}
-.start small{display:block;margin-top:16px;color:#9aa1a9;font-size:13px}
+.start .ghost{background:rgba(255,255,255,.12);color:#fff}
+.start small{display:block;margin-top:16px;color:#9fb0c2;font-size:13px}
 </style>
-<div id="map"></div>
 <div class="start" id="start">
   <div>
     <h1>Flitskaart</h1>
-    <p>Rij-weergave met je snelheid, de maximumsnelheid van de weg en flitsers onderweg, met geluid als je te hard gaat of een flitser nadert.</p>
+    <p>Navigatie met gesproken aanwijzingen, je snelheid, de maximumsnelheid en flitsers onderweg.</p>
     <button class="go" id="goLive">Start met mijn locatie</button>
     <button class="ghost" id="goDemo">Probeer de demo-rit</button>
-    <small>Kaart: OpenFreeMap en OpenStreetMap. Maximumsnelheden en vaste flitspalen komen uit OpenStreetMap; mobiele controles zitten daar niet in, die kun je zelf melden. Bedien je telefoon niet tijdens het rijden.</small>
+    <small>Geen geluid op je iPhone? Zet de stille modus uit (schakelaar of actieknop) en zet het volume omhoog.<br><br>Kaart: OpenFreeMap en OpenStreetMap. Route: OSRM. Vaste flitspalen komen uit OpenStreetMap; mobiele controles kun je zelf melden. Bedien je telefoon niet tijdens het rijden.</small>
   </div>
 </div>
 
@@ -102,96 +126,180 @@ button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 const $=id=>document.getElementById(id);
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];let ovIdx=0;
 const NL={'NL:urban':50,'NL:rural':80,'NL:motorway':100,'NL:living_street':15,'NL:zone30':30};
-let map,car,camMarkers=[],mine=[],cams=[],pos=null,heading=0,limit=null,sound=true,follow=true,demo=false;
-let lastWayQ=null,lastCamQ=null,wayBusy=false,camBusy=false,prevFix=null,beepAt=0,ctx=null,statusT=null;
+const STYLE='https://tiles.openfreemap.org/styles/positron',STYLE2='https://tiles.openfreemap.org/styles/liberty';
+let map,car,dest=null,camMarkers=[],mine=[],cams=[],pos=null,heading=0,limit=null,sound=true,follow=true,demo=false;
+let route=null,along=0,lastI=0,offCount=0,lastReroute=0,spoken={},lastKmh=0;
+let lastWayQ=null,lastCamQ=null,wayBusy=false,camBusy=false,prevFix=null,beepAt=0,overSaid=0,ctx=null,statusT=null,voice=null;
 
 try{mine=JSON.parse(localStorage.getItem('flitskaart-mine')||'[]')}catch(e){mine=[]}
-const ll=p=>[p[1],p[0]];
-const rad=x=>x*Math.PI/180;
-const dist=(a,b)=>{const R=6371000,dl=rad(b[0]-a[0]),dn=rad(b[1]-a[1]);
-  const h=Math.sin(dl/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const ll=p=>[p[1],p[0]],rad=x=>x*Math.PI/180;
+const dist=(a,b)=>{const dl=rad(b[0]-a[0]),dn=rad(b[1]-a[1]);
+  const h=Math.sin(dl/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dn/2)**2;return 12742000*Math.asin(Math.sqrt(h))};
 const bearing=(a,b)=>{const y=Math.sin(rad(b[1]-a[1]))*Math.cos(rad(b[0])),
   x=Math.cos(rad(a[0]))*Math.sin(rad(b[0]))-Math.sin(rad(a[0]))*Math.cos(rad(b[0]))*Math.cos(rad(b[1]-a[1]));
   return (Math.atan2(y,x)*180/Math.PI+360)%360};
-function segDist(p,a,b){const k=Math.cos(rad(p[0])),X=q=>[(q[1]-p[1])*111320*k,(q[0]-p[0])*110540];
+function proj(p,a,b){const k=Math.cos(rad(p[0])),X=q=>[(q[1]-p[1])*111320*k,(q[0]-p[0])*110540];
   const A=X(a),B=X(b),dx=B[0]-A[0],dy=B[1]-A[1],L=dx*dx+dy*dy;
-  let t=L?-(A[0]*dx+A[1]*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(A[0]+t*dx,A[1]+t*dy)}
+  let t=L?-(A[0]*dx+A[1]*dy)/L:0;t=Math.max(0,Math.min(1,t));return {d:Math.hypot(A[0]+t*dx,A[1]+t*dy),t}}
 function parseMax(v){if(!v)return null;if(v==='none')return 'none';if(NL[v])return NL[v];
   const n=parseInt(v,10);if(isNaN(n))return null;return /mph/.test(v)?Math.round(n*1.609):n}
+const fmtDist=m=>m>=1000?(m/1000).toFixed(m>=10000?0:1).replace('.',',')+' km':(m>=100?Math.round(m/50)*50:Math.max(10,Math.round(m/10)*10))+' m';
+
+/* ---------- geluid ---------- */
+function unlockAudio(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  try{ctx=new (window.AudioContext||window.webkitAudioContext)();const b=ctx.createBuffer(1,1,22050),s=ctx.createBufferSource();
+    s.buffer=b;s.connect(ctx.destination);s.start(0);ctx.resume()}catch(e){}
+  try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}
+  const pick=()=>{try{const v=speechSynthesis.getVoices();voice=v.find(x=>/^nl/i.test(x.lang))||null}catch(e){}};
+  pick();try{speechSynthesis.onvoiceschanged=pick}catch(e){}}
+function beep(f=880,ms=180,n=1){if(!sound||!ctx)return;try{ctx.resume()}catch(e){}
+  for(let i=0;i<n;i++){const o=ctx.createOscillator(),g=ctx.createGain();o.type='square';
+  o.frequency.value=f;o.connect(g);g.connect(ctx.destination);const t0=ctx.currentTime+i*(ms+90)/1000;
+  g.gain.setValueAtTime(.18,t0);g.gain.exponentialRampToValueAtTime(.001,t0+ms/1000);o.start(t0);o.stop(t0+ms/1000+.02)}}
+function say(t){if(!sound)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='nl-NL';if(voice)u.voice=voice;u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
 
 function setStatus(t,ms=5000){const s=$('status');s.textContent=t;s.classList.add('on');clearTimeout(statusT);statusT=setTimeout(()=>s.classList.remove('on'),ms)}
-function beep(f=880,ms=180,n=1){if(!sound||!ctx)return;for(let i=0;i<n;i++){const o=ctx.createOscillator(),g=ctx.createGain();
-  o.frequency.value=f;o.connect(g);g.connect(ctx.destination);const t0=ctx.currentTime+i*(ms+90)/1000;
-  g.gain.setValueAtTime(.25,t0);g.gain.exponentialRampToValueAtTime(.001,t0+ms/1000);o.start(t0);o.stop(t0+ms/1000)}}
+function layout(){document.documentElement.style.setProperty('--hb',($('sheet').offsetHeight+12)+'px')}
 
+/* ---------- kaart ---------- */
 function initMap(c){
-  map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',
-    center:ll(c),zoom:17.3,pitch:60,bearing:0,attributionControl:{compact:true}});
+  map=new maplibregl.Map({container:'map',style:STYLE,center:ll(c),zoom:17,pitch:55,bearing:0,attributionControl:{compact:true}});
+  let fell=false;map.on('error',e=>{if(!fell&&!map.isStyleLoaded()){fell=true;map.setStyle(STYLE2)}});
+  map.on('style.load',()=>{
+    for(const l of map.getStyle().layers){if(/poi|housenumber|building|aeroway|transit|rail|ferry|park_label|landuse/i.test(l.id)&&l.type!=='background'){
+      try{map.setLayoutProperty(l.id,'visibility','none')}catch(e){}}}
+    const firstSym=(map.getStyle().layers.find(l=>l.type==='symbol')||{}).id;
+    map.addSource('route',{type:'geojson',data:routeGeo()});
+    map.addLayer({id:'route-casing',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#0b5cc4','line-width':['interpolate',['linear'],['zoom'],10,6,17,18]}},firstSym);
+    map.addLayer({id:'route-line',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#2d8cff','line-width':['interpolate',['linear'],['zoom'],10,4,17,13]}},firstSym)});
   const el=document.createElement('div');el.className='car';
-  el.innerHTML='<svg viewBox="0 0 44 44" width="44" height="44"><circle cx="22" cy="22" r="20" fill="#fff"/><path d="M22 7 L33 34 L22 28 L11 34 Z" fill="#1a73e8" stroke="#0b4fb3" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  el.innerHTML='<svg viewBox="0 0 46 46" width="46" height="46"><circle cx="23" cy="23" r="21" fill="#fff"/><path d="M23 7 L35 36 L23 29 L11 36 Z" fill="#2d8cff" stroke="#0b5cc4" stroke-width="2" stroke-linejoin="round"/></svg>';
   car=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'}).setLngLat(ll(c)).addTo(map);
-  const stop=()=>{follow=false;$('center').classList.add('on')};
-  map.on('dragstart',stop);map.on('rotatestart',e=>{if(e.originalEvent)stop()});
-  map.on('error',e=>{if(e&&e.error&&/style|tiles/i.test(String(e.error.message)))setStatus('Kaart laden lukt niet. Controleer je internet.')});
-  drawCams();
-}
-function pinEl(cls,txt){const d=document.createElement('div');d.className='pin '+cls;d.textContent=txt;return d}
+  const stopF=()=>{follow=false;$('center').classList.add('on')};
+  map.on('dragstart',stopF);map.on('rotatestart',e=>{if(e.originalEvent)stopF()});
+  drawCams()}
+const routeGeo=()=>({type:'Feature',geometry:{type:'LineString',coordinates:route?route.coords.map(ll):[]}});
+function pinEl(cls,txt){const d=document.createElement('div');d.className=cls;d.textContent=txt||'';return d}
+let destMk=null;
 function drawCams(){if(!map)return;camMarkers.forEach(m=>m.remove());camMarkers=[];
-  cams.forEach(c=>camMarkers.push(new maplibregl.Marker({element:pinEl('','F')}).setLngLat(ll(c.p)).addTo(map)));
+  cams.forEach(c=>camMarkers.push(new maplibregl.Marker({element:pinEl('pin','F')}).setLngLat(ll(c.p)).addTo(map)));
   mine.forEach((p,i)=>{const b=document.createElement('button');b.textContent='Melding verwijderen';
-    b.onclick=()=>{mine.splice(i,1);save();drawCams();updateCam()};
-    camMarkers.push(new maplibregl.Marker({element:pinEl('mine','!')}).setLngLat(ll(p)).setPopup(new maplibregl.Popup({offset:18}).setDOMContent(b)).addTo(map))});
-}
+    b.onclick=()=>{mine.splice(i,1);save();drawCams()};
+    camMarkers.push(new maplibregl.Marker({element:pinEl('pin mine','!')}).setLngLat(ll(p)).setPopup(new maplibregl.Popup({offset:18}).setDOMContent(b)).addTo(map))})}
 function save(){try{localStorage.setItem('flitskaart-mine',JSON.stringify(mine))}catch(e){}}
 
+/* ---------- OpenStreetMap-data ---------- */
 async function overpass(q){let err;
   for(let k=0;k<OVERPASS.length;k++){const url=OVERPASS[(ovIdx+k)%OVERPASS.length];
     try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
       if(!r.ok)throw new Error(r.status);const j=await r.json();ovIdx=(ovIdx+k)%OVERPASS.length;return j}catch(e){err=e}}
   throw err}
-
 async function fetchLimit(p){if(wayBusy)return;if(lastWayQ&&dist(lastWayQ,p)<60)return;wayBusy=true;lastWayQ=p;
-  try{const j=await overpass(`[out:json][timeout:10];way(around:30,${p[0]},${p[1]})[highway][highway!~"footway|cycleway|path|steps|pedestrian|service"];out tags geom;`);
+  try{const j=await overpass(`[out:json][timeout:10];way(around:25,${p[0]},${p[1]})[highway][highway!~"footway|cycleway|path|steps|pedestrian|service|track"];out tags geom;`);
     let best=null,bd=1e9;for(const w of j.elements){if(!w.geometry)continue;
-      for(let i=1;i<w.geometry.length;i++){const d=segDist(p,[w.geometry[i-1].lat,w.geometry[i-1].lon],[w.geometry[i].lat,w.geometry[i].lon]);
+      for(let i=1;i<w.geometry.length;i++){const a=[w.geometry[i-1].lat,w.geometry[i-1].lon],b=[w.geometry[i].lat,w.geometry[i].lon];
+        let d=proj(p,a,b).d;const dh=Math.abs(((bearing(a,b)-heading+540)%360)-180);if(Math.min(dh,180-dh)>40)d+=15;
         if(d<bd){bd=d;best=w}}}
-    limit=best?parseMax(best.tags.maxspeed):null;
-    $('road').textContent=best?(best.tags.name||best.tags.ref||''):'';showLimit();
-  }catch(e){setStatus('Maximumsnelheid ophalen lukt even niet, ik probeer het opnieuw.');lastWayQ=null;setTimeout(()=>pos&&fetchLimit(pos),15000)}
+    limit=best?parseMax(best.tags.maxspeed):null;$('road').textContent=best&&(best.tags.name||best.tags.ref)?'Op '+(best.tags.name||best.tags.ref):'';showLimit();
+  }catch(e){lastWayQ=null;setTimeout(()=>pos&&fetchLimit(pos),15000)}
   wayBusy=false}
-
 async function fetchCams(p){if(camBusy)return;if(lastCamQ&&dist(lastCamQ,p)<1500)return;camBusy=true;lastCamQ=p;
-  try{const j=await overpass(`[out:json][timeout:15];node(around:5000,${p[0]},${p[1]})[highway=speed_camera];out;`);
-    cams=j.elements.filter(e=>e.lat).map(e=>({p:[e.lat,e.lon]}));drawCams();updateCam();
-  }catch(e){setStatus('Flitsers ophalen lukt even niet, ik probeer het opnieuw.');lastCamQ=null;setTimeout(()=>pos&&fetchCams(pos),20000)}
+  try{const j=await overpass(`[out:json][timeout:15];node(around:6000,${p[0]},${p[1]})[highway=speed_camera];out;`);
+    const extra=cams.filter(c=>c.demo);cams=extra.concat(j.elements.filter(e=>e.lat).map(e=>({p:[e.lat,e.lon]})));drawCams();
+  }catch(e){lastCamQ=null;setTimeout(()=>pos&&fetchCams(pos),20000)}
   camBusy=false}
-
 function showLimit(){const s=$('sign');
-  if(limit==='none'){s.textContent='∞';s.classList.remove('none')}
-  else if(limit){s.textContent=limit;s.classList.remove('none')}
+  if(limit==='none'){s.textContent='∞';s.classList.remove('none')}else if(limit){s.textContent=limit;s.classList.remove('none')}
   else{s.textContent='?';s.classList.add('none')}}
 
-let warnedCam=null;
-function updateCam(over){if(!pos)return null;const all=[...cams.map(c=>c.p),...mine],bn=$('banner');
-  let nd=1e9,n=null;for(const c of all){const d=dist(pos,c);if(d<nd){nd=d;n=c}}
-  if(!n){$('cam').textContent='Geen flitsers';$('camlbl').textContent='binnen 5 km';}
-  else{$('cam').textContent=nd<1000?Math.round(nd/10)*10+' m':(nd/1000).toFixed(1)+' km';
-    $('camlbl').textContent=nd<500?'Flitser vooruit':'tot de dichtstbijzijnde flitser';
-    const key=n.join(',');if(nd<500&&warnedCam!==key){warnedCam=key;beep(660,220,3)}if(nd>800&&warnedCam===key)warnedCam=null}
-  bn.className='banner'+(over?' red':n&&nd<500?' near':'');
-  if(over&&!(n&&nd<500)){$('cam').textContent='Te hard';$('camlbl').textContent=`Hier mag je ${limit}`}
-  return nd}
+/* ---------- zoeken ---------- */
+let qT=null,qSeq=0;
+$('q').addEventListener('input',()=>{clearTimeout(qT);const v=$('q').value.trim();if(v.length<3){$('res').innerHTML='';return}qT=setTimeout(()=>search(v),350)});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(qT);search($('q').value.trim())}});
+async function search(v){const my=++qSeq;
+  try{let u=`https://photon.komoot.io/api/?limit=5&q=${encodeURIComponent(v)}`;if(pos)u+=`&lat=${pos[0]}&lon=${pos[1]}`;
+    const j=await (await fetch(u)).json();if(my!==qSeq)return;const ul=$('res');ul.innerHTML='';
+    if(!j.features.length){const li=document.createElement('li');li.textContent='Niets gevonden';li.style.padding='10px';ul.appendChild(li);return}
+    for(const f of j.features){const pr=f.properties,li=document.createElement('li'),b=document.createElement('button');
+      const name=pr.name||[pr.street,pr.housenumber].filter(Boolean).join(' ')||pr.city||'Locatie';
+      const sub=[pr.name&&pr.street?[pr.street,pr.housenumber].filter(Boolean).join(' '):'',pr.postcode,pr.city||pr.town||pr.village,pr.country].filter(Boolean).join(', ');
+      b.textContent=name;const s=document.createElement('small');s.textContent=sub;b.appendChild(s);
+      b.onclick=()=>{$('res').innerHTML='';$('q').value=name;$('q').blur();startNav([f.geometry.coordinates[1],f.geometry.coordinates[0]],name)};
+      li.appendChild(b);ul.appendChild(li)}
+  }catch(e){setStatus('Zoeken lukt even niet. Controleer je internet.')}}
 
-function onFix(p,kmh,hdg){
-  if(hdg!=null)heading=hdg;else if(pos&&dist(pos,p)>3)heading=bearing(pos,p);
+/* ---------- route ---------- */
+const MOD={'straight':0,'slight right':35,'right':90,'sharp right':135,'uturn':180,'sharp left':-135,'left':-90,'slight left':-35};
+function instr(m,name){const mod=m.modifier||'straight';
+  const dir={'left':'linksaf','right':'rechtsaf','slight left':'flauw linksaf','slight right':'flauw rechtsaf','sharp left':'scherp linksaf','sharp right':'scherp rechtsaf'}[mod];
+  let t;switch(m.type){
+    case 'arrive':return 'Je bent op je bestemming';
+    case 'roundabout':case 'rotary':return `Neem op de rotonde de ${m.exit||1}e afslag`+(name?` naar ${name}`:'');
+    case 'fork':t=`Houd ${/left/.test(mod)?'links':'rechts'} aan`;break;
+    case 'merge':t='Voeg in';break;
+    case 'on ramp':t='Neem de oprit';break;
+    case 'off ramp':t=`Neem de afrit ${/left/.test(mod)?'links':'rechts'}`;break;
+    default:t=mod==='uturn'?'Keer om':dir?`Sla ${dir}`:'Ga rechtdoor'}
+  return t+(name?` naar ${name}`:'')}
+function arrowSvg(m){if(!m)return'';if(m.type==='arrive')return '<circle cx="26" cy="26" r="12" fill="#fff"/><circle cx="26" cy="26" r="5" fill="#0f2a44"/>';
+  if(/roundabout|rotary/.test(m.type))return '<circle cx="26" cy="22" r="9" fill="none" stroke="#fff" stroke-width="5"/><path d="M26 31 V46" stroke="#fff" stroke-width="6" stroke-linecap="round"/><text x="26" y="27" fill="#fff" font-size="11" font-weight="800" text-anchor="middle" font-family="Inter,sans-serif">'+(m.exit||1)+'</text>';
+  const a=MOD[m.modifier]??0;return `<g transform="rotate(${a} 26 26)"><path d="M26 46 V14" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M14 22 L26 8 L38 22 Z" fill="#fff"/></g>`}
+function buildRoute(coords,steps,duration){const cum=[0];for(let i=1;i<coords.length;i++)cum.push(cum[i-1]+dist(coords[i-1],coords[i]));
+  return {coords,cum,total:cum[cum.length-1],duration,steps}}
+async function osrm(from,to){const u=`https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson&steps=true`;
+  const j=await (await fetch(u)).json();if(j.code!=='Ok'||!j.routes.length)throw new Error('geen route');
+  const r=j.routes[0],coords=r.geometry.coordinates.map(c=>[c[1],c[0]]);let acc=0;const steps=[];
+  r.legs[0].steps.forEach((s,k)=>{if(k>0)steps.push({at:acc,m:s.maneuver,text:instr(s.maneuver,s.name||s.ref||'')});acc+=s.distance});
+  return buildRoute(coords,steps,r.duration)}
+async function startNav(to,name){if(!pos){setStatus('Even wachten op je locatie…');return}
+  dest={p:to,name};setStatus('Route berekenen…',3000);
+  try{route=await osrm(pos,to);along=0;lastI=0;spoken={};offCount=0;
+    if(map.getSource('route'))map.getSource('route').setData(routeGeo());
+    if(destMk)destMk.remove();destMk=new maplibregl.Marker({element:pinEl('flag')}).setLngLat(ll(to)).addTo(map);
+    $('searchCard').style.display='none';$('nav').classList.add('on');$('eta').classList.add('on');layout();
+    if(demo)demoAlong=0;follow=true;$('center').classList.remove('on');
+    say(`Route naar ${name}. ${fmtDist(route.total).replace('km','kilometer').replace(' m',' meter')}`);updateNav();
+  }catch(e){setStatus('Geen route gevonden naar deze plek.')}}
+function stopNav(){route=null;dest=null;if(destMk)destMk.remove();destMk=null;if(map&&map.getSource('route'))map.getSource('route').setData(routeGeo());
+  $('nav').classList.remove('on');$('eta').classList.remove('on');$('searchCard').style.display='';$('q').value='';layout()}
+function locate(p){const c=route.coords;let best={d:1e9,i:0,t:0};const from=Math.max(0,lastI-3),to=offCount>2?c.length-1:Math.min(c.length-1,lastI+150);
+  for(let i=from;i<to;i++){const r=proj(p,c[i],c[i+1]);if(r.d<best.d)best={d:r.d,i,t:r.t}}
+  return best}
+function pointAt(s){const c=route.coords,cum=route.cum;let i=0;while(i<cum.length-2&&cum[i+1]<s)i++;
+  const seg=cum[i+1]-cum[i]||1,f=Math.max(0,Math.min(1,(s-cum[i])/seg));
+  return {p:[c[i][0]+(c[i+1][0]-c[i][0])*f,c[i][1]+(c[i+1][1]-c[i][1])*f],h:bearing(c[i],c[i+1])}}
+function updateNav(){if(!route)return;const next=route.steps.find(s=>s.at>along+5)||route.steps[route.steps.length-1];
+  const dTo=Math.max(0,next.at-along);$('arrow').innerHTML=arrowSvg(next.m);
+  $('navDist').textContent=next.m.type==='arrive'&&dTo<30?'Aangekomen':fmtDist(dTo);$('navTxt').textContent=next.text;
+  const rest=Math.max(0,route.total-along),sec=route.duration*rest/route.total,arr=new Date(Date.now()+sec*1000);
+  $('etaTime').textContent=arr.getHours().toString().padStart(2,'0')+':'+arr.getMinutes().toString().padStart(2,'0')+' aankomst';
+  $('etaRest').textContent=`${Math.max(1,Math.round(sec/60))} min · ${fmtDist(rest)}`;
+  const k=route.steps.indexOf(next),far=lastKmh>70?800:300;spoken[k]=spoken[k]||{};
+  if(dTo<=far&&dTo>far/2&&!spoken[k].far){spoken[k].far=1;say(`Over ${fmtDist(dTo).replace(' m',' meter').replace('km','kilometer')}, ${next.text.toLowerCase()}`)}
+  if(dTo<=40&&!spoken[k].now){spoken[k].now=1;say(next.m.type==='arrive'?'Je bent op je bestemming':next.text.replace(/^Sla /,'Sla nu ').replace(/^Neem /,'Neem nu '))}
+  if(next.m.type==='arrive'&&rest<25){setTimeout(stopNav,4000);route.steps=[]}}
+
+/* ---------- elke GPS-stap ---------- */
+let camWarned=null;
+function onFix(p,kmh,hdg){lastKmh=kmh;let show=p;
+  if(route&&route.steps.length){const b=locate(p);
+    if(b.d<45){offCount=0;lastI=b.i;along=route.cum[b.i]+b.t*(route.cum[b.i+1]-route.cum[b.i]);const pt=pointAt(along);show=pt.p;if(kmh>4||demo)hdg=pt.h}
+    else if(++offCount>3&&!demo&&Date.now()-lastReroute>15000){lastReroute=Date.now();setStatus('Nieuwe route berekenen…',3000);startNav(dest.p,dest.name)}
+    updateNav()}
+  if(hdg!=null)heading=hdg;else if(pos&&dist(pos,p)>4)heading=bearing(pos,p);
   pos=p;$('spd').textContent=Math.round(kmh);
-  const over=typeof limit==='number'&&kmh>limit+2;
-  $('spdBox').classList.toggle('over',over);updateCam(over);
-  if(over&&Date.now()-beepAt>4000){beepAt=Date.now();beep(1000,160,2)}
-  car.setLngLat(ll(p)).setRotation(heading);
+  const over=typeof limit==='number'&&kmh>limit+3;$('spdBox').classList.toggle('over',over);
+  if(over&&Date.now()-beepAt>5000){beepAt=Date.now();beep(1100,140,2);if(Date.now()-overSaid>20000){overSaid=Date.now();say('Je rijdt te hard')}}
+  const all=[...cams.map(c=>c.p),...mine];let nd=1e9,n=null;for(const c of all){const d=dist(p,c);if(d<nd){nd=d;n=c}}
+  const cc=$('cam');if(n&&nd<1000){cc.classList.add('on');cc.classList.toggle('over',over);$('camDist').textContent='Flitser over '+fmtDist(nd);
+    $('camTxt').textContent=typeof limit==='number'?`Hier mag je ${limit} km/u`:'Let op je snelheid';
+    const key=n.join(',');if(nd<500&&camWarned!==key){camWarned=key;beep(700,220,3);say(`Let op, flitser over ${fmtDist(nd).replace(' m',' meter')}`)}}
+  else{cc.classList.remove('on');if(n&&camWarned===n.join(',')&&nd>800)camWarned=null}
+  car.setLngLat(ll(show)).setRotation(heading);
   if(follow){const h=map.getContainer().clientHeight;
-    map.easeTo({center:ll(p),bearing:heading,pitch:60,zoom:kmh>90?16:kmh>55?16.8:17.5,duration:900,easing:t=>t,padding:{top:h*0.35,bottom:0,left:0,right:0}})}
-  if(!demo){fetchLimit(p);fetchCams(p)}}
+    map.easeTo({center:ll(show),bearing:heading,pitch:55,zoom:kmh>90?15.8:kmh>55?16.6:17.3,duration:demo?480:900,easing:t=>t,padding:{top:h*0.42,bottom:0,left:0,right:0}})}
+  fetchLimit(p);fetchCams(p)}
 
 function startLive(){if(!navigator.geolocation){setStatus('Je browser geeft geen locatie door.',9000);return}
   setStatus('Locatie zoeken…');
@@ -203,28 +311,31 @@ function startLive(){if(!navigator.geolocation){setStatus('Je browser geeft geen
     e=>setStatus(e.code===1?'Locatie geweigerd. Sta locatie toe voor deze site in je instellingen.':'Geen GPS-signaal.',9000),
     {enableHighAccuracy:true,maximumAge:1000,timeout:15000})}
 
-function startDemo(){demo=true;
-  const R=[[52.0890,5.1080,80],[52.0905,5.1180,80],[52.0938,5.1252,50],[52.0942,5.1330,50],[52.0915,5.1395,50],[52.0880,5.1430,30]];
-  const segs=[];let tot=0;for(let i=1;i<R.length;i++){const d=dist(R[i-1],R[i]);segs.push({a:R[i-1],b:R[i],d,lim:R[i-1][2]});tot+=d}
-  initMap(R[0]);cams=[{p:[52.0941,5.1300]}];drawCams();$('road').textContent='Demo-rit';
-  setStatus('Demo-rit: gesimuleerde rit met een flitser onderweg.',6000);
-  let s=0;setInterval(()=>{let kmh=limit===80?76+Math.sin(s/40)*10:limit===30?33:47+Math.sin(s/25)*8;
-    s+=kmh/3.6*0.5;if(s>tot)s=0;let r=s,g=segs[0];for(g of segs){if(r<=g.d)break;r-=g.d}
-    const f=Math.min(1,r/g.d),p=[g.a[0]+(g.b[0]-g.a[0])*f,g.a[1]+(g.b[1]-g.a[1])*f];
-    limit=g.lim;showLimit();onFix(p,kmh,bearing(g.a,g.b))},500)}
+let demoAlong=0;
+async function startDemo(){demo=true;const A=[52.0894,5.1105],B=[52.0782,5.1457];pos=A;initMap(A);
+  setStatus('Demo-rit: Utrecht Centraal naar stadion Galgenwaard.',6000);
+  await new Promise(r=>map.once('style.load',r));
+  await startNav(B,'Stadion Galgenwaard');
+  if(route){const c=pointAt(route.total*0.55).p;cams.push({p:c,demo:true});drawCams()}
+  let kmh=0;setInterval(()=>{if(!route){onFix(pos,0,heading);return}
+    const next=route.steps.find(s=>s.at>demoAlong+5),dTo=next?next.at-demoAlong:1e9;
+    let target=(typeof limit==='number'?limit:50)*(Math.sin(demoAlong/400)>0.6?1.18:0.92);if(dTo<70)target=Math.min(target,22);
+    kmh+=(target-kmh)*0.12;demoAlong+=kmh/3.6*0.5;if(demoAlong>=route.total)demoAlong=route.total;
+    const pt=pointAt(demoAlong);onFix(pt.p,kmh,pt.h)},500)}
 
-async function begin(live){$('start').remove();
-  try{ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume()}catch(e){}
+function begin(live){unlockAudio();$('start').remove();layout();
   const lock=async()=>{try{await navigator.wakeLock.request('screen')}catch(e){}};lock();
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')lock()});
-  live?startLive():startDemo()}
+  say(live?'Flitskaart gestart':'Demo-rit gestart');beep(880,120,1);live?startLive():startDemo()}
 
 $('goLive').onclick=()=>begin(true);
 $('goDemo').onclick=()=>begin(false);
-$('center').onclick=()=>{follow=true;$('center').classList.remove('on');if(pos)onFix(pos,0,heading)};
-$('mute').onclick=()=>{sound=!sound;$('mute').textContent=sound?'Geluid uit':'Geluid aan'};
+$('stop').onclick=()=>{stopNav();say('Navigatie gestopt')};
+$('center').onclick=()=>{follow=true;$('center').classList.remove('on')};
+$('mute').onclick=()=>{sound=!sound;$('mute').textContent=sound?'Geluid: aan':'Geluid: uit';if(sound){unlockAudio();beep(880,120,1)}else try{speechSynthesis.cancel()}catch(e){}};
 $('report').onclick=()=>{if(!pos){setStatus('Nog geen locatie om te melden.');return}
-  mine.push(pos.slice());save();drawCams();updateCam();setStatus('Flitser gemeld. Tik op de oranje pin om hem weg te halen.')};
+  mine.push(pos.slice());save();drawCams();setStatus('Flitser gemeld. Tik op de oranje pin om hem weg te halen.')};
+addEventListener('resize',layout);
 }
 </script>
 </body>
