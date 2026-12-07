@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#eef2e8">
+<meta name="theme-color" content="#e4f2f8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,8 +17,8 @@
    PICTURE: gekantelde kaart met gele hoofdwegen, blauw water, groene parken; een cartoon-autootje
    COLOUR and TYPE: dag: zacht groen land, blauw-turquoise route; nacht (18:00-07:00): paars-navy; Fredoka + Nunito
    LAYOUT: aanwijzing boven, flitser eronder, snelheidsring + bord linksonder, zoomknoppen rechts, aankomst onderin */
-:root{--card:#fff;--chip:#eef3f7;--ink:#1d2433;--mute:#677386;--red:#ff3b3b;--yel:#ffd23f;--blue:#1f8cff;--teal:#16c4a8;--bg:#eef2e8;--g1:#16c4a8;--g2:#1f8cff}
-body.dark{--card:#1e2447;--chip:#2a3160;--ink:#f1f3ff;--mute:#a9b0d8;--bg:#151a33;--g1:#7a5cff;--g2:#1f8cff}
+:root{--card:#fff;--chip:#eaf3fa;--ink:#1d2433;--mute:#677386;--red:#ff3b3b;--yel:#ffd23f;--blue:#1f8cff;--teal:#16c4a8;--bg:#e4f2f8;--g1:#16c4a8;--g2:#1f8cff}
+body.dark{--card:#252b63;--chip:#323a7c;--ink:#f1f3ff;--mute:#b3b9e6;--bg:#1b1f4a;--g1:#7a5cff;--g2:#1f8cff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -175,7 +175,7 @@ const $=id=>document.getElementById(id);
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];let ovIdx=0;
 const NL={'NL:urban':50,'NL:rural':80,'NL:motorway':100,'NL:living_street':15,'NL:zone30':30};
 const STYLE='https://tiles.openfreemap.org/styles/positron',STYLE2='https://tiles.openfreemap.org/styles/liberty';
-const CAR='<svg class="car" viewBox="0 0 40 58"><ellipse cx="20" cy="54" rx="15" ry="4" fill="rgba(0,0,0,.22)"/><rect x="4" y="3" width="32" height="48" rx="13" fill="#1f8cff" stroke="#fff" stroke-width="3"/><path d="M9 18 Q20 11 31 18 L29 25 Q20 22 11 25Z" fill="#d6efff"/><path d="M11 40 Q20 43 29 40 L30 45 Q20 48 10 45Z" fill="#d6efff"/><rect x="10" y="27" width="20" height="11" rx="4" fill="#5fb0ff"/><circle cx="11" cy="7" r="2.6" fill="#ffe66b"/><circle cx="29" cy="7" r="2.6" fill="#ffe66b"/></svg>';
+const CAR='<svg class="car" viewBox="0 0 40 58"><ellipse cx="20" cy="54" rx="15" ry="4" fill="rgba(0,0,0,.22)"/><rect x="4" y="3" width="32" height="48" rx="13" fill="#ffd23f" stroke="#fff" stroke-width="3"/><path d="M9 18 Q20 11 31 18 L29 25 Q20 22 11 25Z" fill="#cfeaff"/><path d="M11 40 Q20 43 29 40 L30 45 Q20 48 10 45Z" fill="#cfeaff"/><rect x="10" y="27" width="20" height="11" rx="4" fill="#ffe27a"/><circle cx="11" cy="7" r="2.6" fill="#fff"/><circle cx="29" cy="7" r="2.6" fill="#fff"/></svg>';
 const CAMSVG='<svg width="18" height="18" viewBox="0 0 26 26"><rect x="2" y="8" width="17" height="12" rx="3" fill="#2a2100"/><path d="M19 12l5-3v10l-5-3z" fill="#2a2100"/><circle cx="10.5" cy="14" r="3.2" fill="#ffd23f"/></svg>';
 let map,carMk,dest=null,destMk=null,camMarkers=[],mine=[],cams=[],pos=null,heading=0,limit=null,sound=true,follow=true,demo=false,dark=null;
 let route=null,along=0,lastI=0,offCount=0,lastReroute=0,spoken={},lastKmh=0,zoomOff=0,gesture=false;
@@ -225,8 +225,8 @@ function setStatus(t,ms=5000){const s=$('status');s.textContent=t;s.classList.ad
 function layout(){document.documentElement.style.setProperty('--hb',($('sheet').offsetHeight+14)+'px')}
 
 /* ---------- kleuren: licht overdag, donker 18:00-07:00 ---------- */
-const PAL={light:{bg:'#eef2e8',water:'#9fd6ff',green:'#c9eab0',land:'#e6ecdc',casing:'#cfd6c6',mway:'#ffb04c',major:'#ffd76a',road:'#ffffff',text:'#3b4a5a',halo:'#ffffff',border:'#b8c2cf'},
-  dark:{bg:'#151a33',water:'#1d3b72',green:'#1d3a34',land:'#1a2040',casing:'#0c1024',mway:'#ff9f43',major:'#8c7cf0',road:'#39427a',text:'#d8dcff',halo:'#151a33',border:'#4a5290'}};
+const PAL={light:{bg:'#e4f2f8',water:'#9fd0ff',green:'#c2ecdc',land:'#d9eef6',casing:'#c3dcea',mway:'#7fb0f2',major:'#a9cdf6',road:'#ffffff',text:'#2a5d8f',halo:'#ffffff',border:'#9bb8d6',dash:'#ffffff'},
+  dark:{bg:'#1b1f4a',water:'#2b3f9e',green:'#1f3a58',land:'#20265a',casing:'#14183b',mway:'#5b62d6',major:'#3f49a8',road:'#323a7c',text:'#dfe3ff',halo:'#1b1f4a',border:'#4a5290',dash:'#c9ceff'}};
 function paintMap(){if(!map||!map.isStyleLoaded())return;const c=dark?PAL.dark:PAL.light;
   for(const l of map.getStyle().layers){const id=l.id;if(/^route/.test(id))continue;
     const set=(p,v)=>{try{map.setPaintProperty(id,p,v)}catch(e){}};
@@ -234,10 +234,12 @@ function paintMap(){if(!map||!map.isStyleLoaded())return;const c=dark?PAL.dark:P
     else if(l.type==='fill'){set('fill-color',/water/.test(id)?c.water:/park|wood|grass|forest|green|landcover/.test(id)?c.green:c.land);set('fill-outline-color','rgba(0,0,0,0)')}
     else if(l.type==='line'){if(/water|river|stream|canal/.test(id))set('line-color',c.water);
       else if(/casing/.test(id))set('line-color',c.casing);
+      else if(id==='lanes')set('line-color',c.dash);
       else if(/motorway|trunk/.test(id))set('line-color',c.mway);
       else if(/major|primary|secondary/.test(id))set('line-color',c.major);
       else if(/highway|road|street|minor|tertiary|link|bridge|tunnel/.test(id))set('line-color',c.road);
       else if(/boundary/.test(id))set('line-color',c.border)}
+    else if(id==='lanes'){set('line-color',c.dash)}
     else if(l.type==='symbol'&&l.layout&&l.layout['text-field']){set('text-color',c.text);set('text-halo-color',c.halo);set('text-halo-width',2)}}}
 function applyTheme(){const h=new Date().getHours(),d=h>=18||h<7;if(d===dark)return;dark=d;
   document.body.classList.toggle('dark',d);document.querySelector('meta[name=theme-color]').content=d?PAL.dark.bg:PAL.light.bg;paintMap()}
@@ -253,9 +255,13 @@ function initMap(c){
     for(const l of map.getStyle().layers){if(/poi|housenumber|building|aeroway|transit|rail|ferry/i.test(l.id)&&l.type!=='background'){
       try{map.setLayoutProperty(l.id,'visibility','none')}catch(e){}}}
     const firstSym=(map.getStyle().layers.find(l=>l.type==='symbol')||{}).id;
-    map.addSource('route',{type:'geojson',data:routeGeo()});
+    try{const src=(map.getStyle().layers.find(l=>l['source-layer']==='transportation')||{}).source;
+      if(src)map.addLayer({id:'lanes',type:'line',source:src,'source-layer':'transportation',minzoom:12,
+        filter:['in',['get','class'],['literal',['motorway','trunk','primary']]],
+        layout:{'line-join':'round'},paint:{'line-color':'#ffffff','line-opacity':.9,'line-dasharray':[3,3],'line-width':['interpolate',['linear'],['zoom'],12,.8,17,2.5]}},firstSym)}catch(e){}
+    map.addSource('route',{type:'geojson',data:routeGeo(),lineMetrics:true});
     map.addLayer({id:'route-casing',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],10,8,17,24]}},firstSym);
-    map.addLayer({id:'route-line',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#1f8cff','line-width':['interpolate',['linear'],['zoom'],10,5,17,15]}},firstSym);
+    map.addLayer({id:'route-line',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#1f8cff','line-gradient':['interpolate',['linear'],['line-progress'],0,'#16c4a8',.5,'#1f8cff',1,'#7a5cff'],'line-width':['interpolate',['linear'],['zoom'],10,5,17,15]}},firstSym);
     map.addSource('traffic',{type:'geojson',data:trafficGeo()});
     map.addLayer({id:'route-traffic',type:'line',source:'traffic',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':['get','c'],'line-width':['interpolate',['linear'],['zoom'],10,4,17,10],'line-opacity':.9}},firstSym);
     paintMap()});
