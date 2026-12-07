@@ -55,6 +55,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-of
 @keyframes wiggle{20%{transform:rotate(-2deg)}40%{transform:rotate(2deg)}60%{transform:rotate(-1deg)}}
 .cam i{flex:none;width:46px;height:46px;border-radius:50%;background:#2a2100;display:grid;place-items:center}
 .cam b{font:700 22px/1.05 Fredoka,sans-serif}
+.trf{color:#fff}.trf i{background:rgba(0,0,0,.2)}
 .cam.over{background:var(--red);color:#fff;animation:pulse .6s infinite alternate}
 @keyframes pulse{to{transform:scale(1.02)}}
 .status{align-self:center;background:var(--card);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;color:var(--mute);display:none;box-shadow:0 4px 12px rgba(20,30,60,.18);text-align:center;max-width:100%}
@@ -68,6 +69,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-of
   </div>
   <div id="nav" class="card nav" aria-live="polite"><div class="ic"><svg id="arrow" width="46" height="46" viewBox="0 0 52 52"></svg></div><div><b id="navDist"></b><span id="navTxt"></span></div></div>
   <div id="cam" class="card cam" role="alert"><i><svg width="26" height="26" viewBox="0 0 26 26"><rect x="2" y="8" width="17" height="12" rx="3" fill="#ffd23f"/><path d="M19 12l5-3v10l-5-3z" fill="#ffd23f"/><circle cx="10.5" cy="14" r="3.2" fill="#2a2100"/><circle cx="6" cy="6" r="2" fill="#ffd23f"/></svg></i><div><b id="camDist"></b><div id="camTxt"></div></div></div>
+  <div id="trf" class="card cam trf" role="alert"><i><svg width="26" height="26" viewBox="0 0 26 26"><path d="M13 3L24 22H2z" fill="#fff"/><path d="M13 10v6" stroke="#2a2100" stroke-width="2.6" stroke-linecap="round"/><circle cx="13" cy="19" r="1.5" fill="#2a2100"/></svg></i><div><b id="trfDist"></b><div id="trfTxt"></div></div></div>
   <div id="status" class="status"></div>
 </div>
 
@@ -97,6 +99,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-of
 .row{display:flex;gap:10px}
 .row button{flex:1;background:var(--chip);display:flex;align-items:center;justify-content:center;gap:8px}
 .row .rep{background:linear-gradient(135deg,#ffb347,#ff7a3d);color:#fff;flex:1.6;box-shadow:0 6px 14px rgba(255,122,61,.35)}
+.panel{position:fixed;inset:0;z-index:40;background:rgba(10,15,30,.45);display:none;place-items:end center;padding:12px}
+.panel.on{display:grid}
+.pbox{background:var(--card);width:100%;max-width:480px;padding:20px;margin-bottom:max(env(safe-area-inset-bottom),8px)}
+.pbox h2{font:700 24px Fredoka,sans-serif;margin:0 0 8px}
+.pbox p{margin:0 0 10px;color:var(--mute);font-weight:600}
+.pbox ol{margin:0 0 12px;padding-left:20px;font-weight:600}
+.pbox a{color:var(--blue);font-weight:800}
+.pbox input{width:100%;font:700 16px Nunito,sans-serif;border:0;background:var(--chip);color:var(--ink);border-radius:14px;padding:12px 14px;min-height:50px;margin:4px 0 12px}
 .road{font-size:13px;font-weight:700;color:var(--mute);text-align:center;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .road:empty{display:none}
 </style>
@@ -112,7 +122,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-of
 </div>
 <div id="sheet" class="sheet">
   <div id="eta" class="eta"><div><b id="etaTime"></b><span id="etaRest"></span></div><button id="stop">Stoppen</button></div>
-  <div class="row"><button class="rep" id="report"><svg width="20" height="20" viewBox="0 0 26 26"><rect x="2" y="8" width="17" height="12" rx="3" fill="#fff"/><path d="M19 12l5-3v10l-5-3z" fill="#fff"/><circle cx="10.5" cy="14" r="3.2" fill="#ff7a3d"/></svg>Flitser melden</button><button id="mute"><svg id="spk" width="22" height="22" viewBox="0 0 24 24"></svg><span id="muteTxt">Aan</span></button></div>
+  <div class="row"><button class="rep" id="report"><svg width="20" height="20" viewBox="0 0 26 26"><rect x="2" y="8" width="17" height="12" rx="3" fill="#fff"/><path d="M19 12l5-3v10l-5-3z" fill="#fff"/><circle cx="10.5" cy="14" r="3.2" fill="#ff7a3d"/></svg>Flitser melden</button><button id="trfBtn"><svg width="20" height="20" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="7" r="2" fill="#ff3b3b"/><circle cx="12" cy="12" r="2" fill="#ffb347"/><circle cx="12" cy="17" r="2" fill="#2bd47d"/></svg><span id="trfBtnTxt">Verkeer</span></button><button id="mute"><svg id="spk" width="22" height="22" viewBox="0 0 24 24"></svg><span id="muteTxt">Aan</span></button></div>
   <div id="road" class="road"></div>
 </div>
 
@@ -138,6 +148,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-of
 .start small{display:block;margin-top:16px;font-size:13px;opacity:.85;font-weight:500}
 </style>
 <div id="carfix" class="carfix"></div>
+<div id="panel" class="panel"><div class="card pbox" role="dialog" aria-labelledby="ph">
+  <h2 id="ph">Live verkeer</h2>
+  <p>Files, ongelukken en afsluitingen haalt de app op bij TomTom. Daarvoor heb je een gratis sleutel nodig (2.500 verzoeken per dag, ruim genoeg).</p>
+  <ol><li>Maak een gratis account op <a href="https://developer.tomtom.com/user/register" target="_blank" rel="noopener">developer.tomtom.com</a>.</li><li>Kopieer de API-key uit je Dashboard.</li><li>Plak hem hieronder.</li></ol>
+  <input id="tkey" placeholder="Plak je TomTom API-key" autocomplete="off" spellcheck="false">
+  <div class="row"><button id="tsave" class="rep">Opslaan</button><button id="tclose">Sluiten</button></div>
+</div></div>
 <div class="start" id="start">
   <div>
     <svg viewBox="0 0 260 150"><path d="M0 120 Q130 80 260 120 L260 150 L0 150Z" fill="rgba(255,255,255,.18)"/><path d="M20 132 Q130 96 240 132" stroke="#fff" stroke-width="4" stroke-dasharray="14 12" fill="none" opacity=".7"/>
@@ -239,6 +256,8 @@ function initMap(c){
     map.addSource('route',{type:'geojson',data:routeGeo()});
     map.addLayer({id:'route-casing',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],10,8,17,24]}},firstSym);
     map.addLayer({id:'route-line',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#1f8cff','line-width':['interpolate',['linear'],['zoom'],10,5,17,15]}},firstSym);
+    map.addSource('traffic',{type:'geojson',data:trafficGeo()});
+    map.addLayer({id:'route-traffic',type:'line',source:'traffic',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':['get','c'],'line-width':['interpolate',['linear'],['zoom'],10,4,17,10],'line-opacity':.9}},firstSym);
     paintMap()});
   const el=document.createElement('div');el.innerHTML=CAR;
   carMk=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'}).setLngLat(ll(c)).addTo(map);
@@ -377,7 +396,7 @@ async function startNav(to,name,quiet){if(!pos){setStatus('Even wachten op je lo
     $('searchCard').style.display='none';$('nav').classList.add('on');$('eta').classList.add('on');layout();
     if(demo)demoAlong=0;follow=true;$('center').classList.remove('on');
     const min=Math.max(1,Math.round(route.duration/60));
-    say(quiet?pick(["Okay, I've found a new route.","No problem, rerouting you now."]):pick([`Alright, let's go to ${name}. It's about ${min} minutes.`,`Heading to ${name}. You'll be there in roughly ${min} minutes.`,`Great choice. ${name}, here we come. About ${min} minutes.`]));updateNav();
+    if(quiet)setStatus('Nieuwe route berekend.',3000);updateNav();fetchIncidents(true);
   }catch(e){setStatus('Geen route gevonden naar deze plek.')}}
 function stopNav(){route=null;dest=null;if(destMk)destMk.remove();destMk=null;if(map&&map.getSource('route'))map.getSource('route').setData(routeGeo());
   $('nav').classList.remove('on');$('eta').classList.remove('on');$('searchCard').style.display='';$('q').value='';layout()}
@@ -390,13 +409,56 @@ function pointAt(s){const c=route.coords,cum=route.cum;let lo=0,hi=cum.length-2;
 function updateNav(){if(!route||!route.steps.length)return;const next=route.steps.find(s=>s.at>along+5)||route.steps[route.steps.length-1];
   const dTo=Math.max(0,next.at-along);$('arrow').innerHTML=arrowSvg(next.m);
   $('navDist').textContent=next.m.type==='arrive'&&dTo<30?'Aangekomen':fmtDist(dTo);$('navTxt').textContent=next.txt;
-  const rest=Math.max(0,route.total-along),sec=route.duration*rest/route.total,arr=new Date(Date.now()+sec*1000);
+  const rest=Math.max(0,route.total-along),late=incidents.filter(i=>i.at!=null&&i.at>along).reduce((a,i)=>a+i.delay,0),sec=route.duration*rest/route.total+late,arr=new Date(Date.now()+sec*1000);
   $('etaTime').textContent=String(arr.getHours()).padStart(2,'0')+':'+String(arr.getMinutes()).padStart(2,'0');
-  $('etaRest').textContent=`aankomst · ${Math.max(1,Math.round(sec/60))} min · ${fmtDist(rest)}`;
-  const k=route.steps.indexOf(next),far=lastKmh>70?800:300;spoken[k]=spoken[k]||{};
-  if(dTo<=far&&dTo>far/2&&!spoken[k].far){spoken[k].far=1;say(`In ${sayDist(dTo)}, ${lower(next.txt)}.`)}
-  if(dTo<=35&&!spoken[k].now){spoken[k].now=1;say(next.now)}
+  $('etaRest').textContent=`aankomst · ${Math.max(1,Math.round(sec/60))} min · ${fmtDist(rest)}`+(late>=60?` · +${Math.round(late/60)} min file`:'');
   if(next.m.type==='arrive'&&rest<25){route.steps=[];setTimeout(stopNav,4000)}}
+
+/* ---------- live verkeer via TomTom (gratis sleutel) ---------- */
+let tkey='',incidents=[],incAt=0,incBusy=false,incSaid={},trfMk=[];
+try{tkey=localStorage.getItem('flitskaart-tomtom')||''}catch(e){}
+const CAT={1:['Ongeluk','#ff3b3b'],3:['Gevaar','#ff7a3d'],6:['File','#ff7a3d'],7:['Rijstrook dicht','#a06bff'],8:['Weg afgesloten','#ff3b3b'],9:['Wegwerkzaamheden','#a06bff'],14:['Pechgeval','#ffb347']};
+const trafficGeo=()=>({type:'FeatureCollection',features:incidents.filter(i=>i.pts.length>1).map(i=>({type:'Feature',properties:{c:CAT[i.cat][1]},geometry:{type:'LineString',coordinates:i.pts.map(ll)}}))});
+function routeAt(p){const c=route.coords;let bd=1e9,at=null;for(let i=0;i<c.length-1;i++){const r=proj(p,c[i],c[i+1]);if(r.d<bd){bd=r.d;at=route.cum[i]+r.t*(route.cum[i+1]-route.cum[i])}}return bd<60?at:null}
+function trafficBtn(){$('trfBtnTxt').textContent=tkey?'Verkeer':'Verkeer uit'}
+async function fetchIncidents(force){if(!tkey||incBusy||!pos)return;if(!force&&Date.now()-incAt<120000)return;incBusy=true;incAt=Date.now();
+  try{let a=pos[0]-.2,b=pos[1]-.3,c=pos[0]+.2,d=pos[1]+.3;
+    if(route){let A=90,B=180,C=-90,D=-180;for(const q of route.coords){A=Math.min(A,q[0]);B=Math.min(B,q[1]);C=Math.max(C,q[0]);D=Math.max(D,q[1])}
+      if((C-A)*111*(D-B)*68<9000){a=A-.02;b=B-.03;c=C+.02;d=D+.03}}
+    const f=encodeURIComponent('{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description},from,to,length,delay,roadNumbers}}}');
+    const r=await fetch(`https://api.tomtom.com/traffic/services/5/incidentDetails?key=${encodeURIComponent(tkey)}&bbox=${b},${a},${d},${c}&fields=${f}&language=nl-NL&timeValidityFilter=present`);
+    if(r.status===401||r.status===403){setStatus('De TomTom-sleutel werkt niet. Controleer hem via de knop Verkeer.',8000);incBusy=false;return}
+    const j=await r.json();
+    incidents=(j.incidents||[]).filter(i=>CAT[i.properties.iconCategory]).map((i,n)=>{const g=i.geometry,pr=i.properties;
+      const pts=g.type==='Point'?[[g.coordinates[1],g.coordinates[0]]]:g.coordinates.map(q=>[q[1],q[0]]);
+      return {id:pts[0].join(','),pts,cat:pr.iconCategory,delay:pr.delay||0,
+        road:(pr.roadNumbers||[]).join(', '),desc:(pr.events&&pr.events[0]&&pr.events[0].description)||'',at:route?routeAt(pts[0]):null}});
+    if(map&&map.getSource('traffic'))map.getSource('traffic').setData(trafficGeo());
+    trfMk.forEach(m=>m.remove());trfMk=[];
+    if(map)for(const i of incidents)if(i.cat===1||i.cat===8||i.cat===14){const e=pinEl('pin','<b style="transform:rotate(45deg);color:#fff;font:700 16px Fredoka">!</b>');e.style.background=CAT[i.cat][1];
+      trfMk.push(new maplibregl.Marker({element:e,anchor:'bottom'}).setLngLat(ll(i.pts[0])).addTo(map))}
+    updateNav();
+  }catch(e){incAt=Date.now()-90000}
+  incBusy=false}
+function checkTraffic(p,over){const t=$('trf');if(!incidents.length){t.classList.remove('on');return}
+  let best=null,bd=1e9;
+  for(const i of incidents){let d;
+    if(route&&i.at!=null){d=i.at-along;if(d<-20||d>8000)continue}
+    else{d=dist(p,i.pts[0]);if(d>3000)continue;const off=Math.abs(angDiff(heading,bearing(p,i.pts[0])));if(d>150&&off>60)continue}
+    if(d<bd){bd=d;best=i}}
+  if(!best){t.classList.remove('on');return}
+  const [name,col]=CAT[best.cat],d=Math.max(0,bd);
+  t.classList.add('on');t.style.background=col;$('trfDist').textContent=`${name} over ${fmtDist(d)}`;
+  $('trfTxt').textContent=[best.delay>=60?`+${Math.round(best.delay/60)} min vertraging`:'',best.road].filter(Boolean).join(' · ')||best.desc;
+  const s=incSaid[best.id]=incSaid[best.id]||{};const ds=sayDist(d),mins=Math.round(best.delay/60);
+  const line=best.cat===6?pick([`Heads up, there's a traffic jam in ${ds}.`,`Traffic is building up about ${ds} ahead.`])+(mins>=1?` Expect around ${mins} minute${mins>1?'s':''} of delay.`:'')
+    :best.cat===1?`Careful, an accident has been reported ${ds} ahead.`
+    :best.cat===8?`Watch out, the road is closed in ${ds}.`
+    :best.cat===14?`There's a broken-down vehicle ${ds} ahead.`
+    :best.cat===3?`Hazard reported ${ds} ahead, take care.`
+    :`Roadworks in ${ds}, a lane may be closed.`;
+  if(!s.a&&d<=3000){s.a=1;chime(true);say(line)}
+  else if(!s.b&&d<=700&&(best.cat===1||best.cat===6||best.cat===8)){s.b=1;s.a=1;chime(true);say(line)}}
 
 /* ---------- elke GPS-stap ---------- */
 let camWarned=null;
@@ -412,14 +474,14 @@ function onFix(p,kmh,hdg){lastKmh=kmh;let onR=false;
   sb.classList.toggle('over',!!over);sb.style.setProperty('--f',Math.min(1,kmh/(L||130)));
   sb.style.setProperty('--ring',over?'#ff3b3b':L&&kmh>L*.92?'#ffa53b':'#2bd47d');
   if(over&&Date.now()-beepAt>6000){beepAt=Date.now();chime(true);
-    if(Date.now()-overSaid>25000){overSaid=Date.now();say(pick([`Easy there, it's ${L} here.`,`Just a little fast. The limit is ${L}.`,`Ease off a bit, it's ${L} on this road.`]))}}
+}
   const all=[...cams.map(c=>c.p),...mine];let nd=1e9,n=null;for(const c of all){const d=dist(p,c);if(d<nd){nd=d;n=c}}
   const cc=$('cam');if(n&&nd<1000){cc.classList.add('on');cc.classList.toggle('over',!!over);$('camDist').textContent='Flitser over '+fmtDist(nd);
     $('camTxt').textContent=L?`Hier mag je ${L} km/u`:'Let op je snelheid';
     const key=n.join(',');if(nd<500&&camWarned!==key){camWarned=key;chime(false);
       say(pick([`Heads up, speed camera in ${sayDist(nd)}.`,`Speed camera coming up, about ${sayDist(nd)} ahead.`,`Psst, there's a speed camera in ${sayDist(nd)}.`])+(L?` Keep it at ${L}.`:''))}}
   else{cc.classList.remove('on');if(n&&camWarned===n.join(',')&&nd>800)camWarned=null}
-  fetchLimit(p);fetchCams(p)}
+  checkTraffic(p,over);fetchLimit(p);fetchCams(p);fetchIncidents(false)}
 
 function startLive(){if(!navigator.geolocation){setStatus('Je browser geeft geen locatie door.',9000);return}
   setStatus('Locatie zoeken…');let accWarned=0;
@@ -451,7 +513,7 @@ async function startDemo(){demo=true;const A=[52.0894,5.1105],B=[52.0782,5.1457]
 function begin(live){unlockAudio();$('start').remove();layout();
   const lock=async()=>{try{await navigator.wakeLock.request('screen')}catch(e){}};lock();
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){lock();applyTheme()}});
-  chime(false);setTimeout(()=>say(live?pick(["Hi there! Ready when you are.","All set. Where are we off to?"]):"Let's take a little demo drive."),400);
+  chime(false);
   live?startLive():startDemo()}
 
 function zoomBy(d){zoomOff=Math.max(-7,Math.min(2,zoomOff+d));saveZoom();if(!follow&&map)map.easeTo({zoom:map.getZoom()+d,duration:300})}
@@ -464,11 +526,18 @@ $('overview').onclick=()=>{if(!map)return;const pts=route?route.coords:pos?[pos]
   map.fitBounds(b,{padding:{top:170,bottom:$('sheet').offsetHeight+40,left:50,right:80},pitch:0,bearing:0,duration:900})};
 $('goLive').onclick=()=>begin(true);
 $('goDemo').onclick=()=>begin(false);
-$('stop').onclick=()=>{stopNav();say('Okay, navigation stopped.')};
+$('stop').onclick=()=>stopNav();
 $('center').onclick=()=>{follow=true;$('center').classList.remove('on')};
 $('mute').onclick=()=>{sound=!sound;spkIcon();if(sound){unlockAudio();chime(false)}else try{speechSynthesis.cancel()}catch(e){}};
 $('report').onclick=()=>{if(!pos){setStatus('Nog geen locatie om te melden.');return}
-  mine.push(pos.slice());save();drawCams();setStatus('Flitser gemeld! Tik op de oranje pin om hem weg te halen.');chime(false);say('Thanks! Camera reported.')};
+  mine.push(pos.slice());save();drawCams();setStatus('Flitser gemeld! Tik op de oranje pin om hem weg te halen.');chime(false)};
+$('trfBtn').onclick=()=>{$('tkey').value=tkey;$('panel').classList.add('on')};
+$('tclose').onclick=()=>$('panel').classList.remove('on');
+$('panel').onclick=e=>{if(e.target.id==='panel')$('panel').classList.remove('on')};
+$('tsave').onclick=()=>{tkey=$('tkey').value.trim();try{localStorage.setItem('flitskaart-tomtom',tkey)}catch(e){}
+  $('panel').classList.remove('on');trafficBtn();
+  if(tkey){setStatus('Live verkeer staat aan.');fetchIncidents(true)}else{incidents=[];if(map&&map.getSource('traffic'))map.getSource('traffic').setData(trafficGeo());trfMk.forEach(m=>m.remove());setStatus('Live verkeer staat uit.')}};
+trafficBtn();
 addEventListener('resize',layout);
 }
 </script>
