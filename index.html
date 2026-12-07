@@ -51,7 +51,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-of
 .nav b{display:block;font:700 32px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
 .nav span{display:block;font-size:17px;font-weight:700;margin-top:4px;line-height:1.25}
 .cam{background:var(--yel);color:#2a2100;padding:10px 16px 10px 10px;display:none;align-items:center;gap:12px}
-.cam.on{display:flex;animation:wiggle .5s ease}
+.cam.on{display:flex;animation:popin .45s cubic-bezier(.3,1.5,.6,1),wiggle .5s .45s ease}
+@keyframes popin{from{transform:translateY(-24px) scale(.9);opacity:0}}
 @keyframes wiggle{20%{transform:rotate(-2deg)}40%{transform:rotate(2deg)}60%{transform:rotate(-1deg)}}
 .cam i{flex:none;width:46px;height:46px;border-radius:50%;background:#2a2100;display:grid;place-items:center}
 .cam b{font:700 22px/1.05 Fredoka,sans-serif}
@@ -197,7 +198,7 @@ const move=(p,h,m)=>[p[0]+Math.cos(rad(h))*m/110540,p[1]+Math.sin(rad(h))*m/(111
 function parseMax(v){if(!v)return null;if(v==='none')return 'none';if(NL[v])return NL[v];
   const n=parseInt(v,10);if(isNaN(n))return null;return /mph/.test(v)?Math.round(n*1.609):n}
 const fmtDist=m=>m>=1000?(m/1000).toFixed(m>=10000?0:1).replace('.',',')+' km':(m>=100?Math.round(m/50)*50:Math.max(10,Math.round(m/10)*10))+' m';
-const sayDist=m=>m>=1000?`${+(m/1000).toFixed(m>=10000?0:1)} kilometres`:`${m>=100?Math.round(m/50)*50:Math.max(10,Math.round(m/10)*10)} metres`;
+const sayDist=m=>m>=1000?(v=>`${v} kilometre${v===1?'':'s'}`)(+(m/1000).toFixed(m>=10000?0:1)):`${m>=100?Math.round(m/50)*50:Math.max(10,Math.round(m/10)*10)} metres`;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const lower=s=>s.charAt(0).toLowerCase()+s.slice(1);
 const ease=(dt,tau)=>1-Math.exp(-dt/tau);
@@ -448,28 +449,36 @@ async function fetchIncidents(force){if(!tkey||incBusy||!pos)return;if(!force&&D
     updateNav();
   }catch(e){incAt=Date.now()-90000}
   incBusy=false}
-function checkTraffic(p,over){const t=$('trf');if(!incidents.length){t.classList.remove('on');return}
+/* ---------- pop-ups: verschijnen bij een melding en verdwijnen vanzelf ---------- */
+const popT={};
+function popup(id,ms=9000){const e=$(id);e.classList.remove('on');void e.offsetWidth;e.classList.add('on');clearTimeout(popT[id]);popT[id]=setTimeout(()=>e.classList.remove('on'),ms)}
+const isOn=id=>$(id).classList.contains('on');
+let trfShown=null;
+function checkTraffic(p){if(!incidents.length)return;
   let best=null,bd=1e9;
   for(const i of incidents){let d;
-    if(route&&i.at!=null){d=i.at-along;if(d<-20||d>8000)continue}
-    else{d=dist(p,i.pts[0]);if(d>3000)continue;const off=Math.abs(angDiff(heading,bearing(p,i.pts[0])));if(d>150&&off>60)continue}
+    if(route&&i.at!=null){d=i.at-along;if(d<-20||d>3200)continue}
+    else{d=dist(p,i.pts[0]);if(d>3200)continue;const off=Math.abs(angDiff(heading,bearing(p,i.pts[0])));if(d>150&&off>60)continue}
     if(d<bd){bd=d;best=i}}
-  if(!best){t.classList.remove('on');return}
-  const [name,col]=CAT[best.cat],d=Math.max(0,bd);
-  t.classList.add('on');t.style.background=col;$('trfDist').textContent=`${name} over ${fmtDist(d)}`;
-  $('trfTxt').textContent=[best.delay>=60?`+${Math.round(best.delay/60)} min vertraging`:'',best.road].filter(Boolean).join(' · ')||best.desc;
-  const s=incSaid[best.id]=incSaid[best.id]||{};const ds=sayDist(d),mins=Math.round(best.delay/60);
-  const line=best.cat===6?pick([`Heads up, there's a traffic jam in ${ds}.`,`Traffic is building up about ${ds} ahead.`])+(mins>=1?` Expect around ${mins} minute${mins>1?'s':''} of delay.`:'')
+  if(!best)return;
+  const [name,col]=CAT[best.cat],d=Math.max(0,bd),t=$('trf');
+  const fill=()=>{t.style.background=col;$('trfDist').textContent=`${name} over ${fmtDist(d)}`;
+    $('trfTxt').textContent=[best.delay>=60?`+${Math.round(best.delay/60)} min vertraging`:'',best.road].filter(Boolean).join(' · ')||best.desc};
+  if(isOn('trf')&&trfShown===best.id)fill();
+  const s=incSaid[best.id]=incSaid[best.id]||{};let stage=0;
+  if(!s.a&&d<=3000){s.a=1;stage=1}else if(!s.b&&d<=1000){s.a=s.b=1;stage=2}
+  if(!stage)return;
+  trfShown=best.id;fill();popup('trf');chime(true);
+  const ds=sayDist(stage===1?Math.round(d/500)*500||d:d),mins=Math.round(best.delay/60);
+  say(best.cat===6?`${stage===1?'Heads up, there\'s':'There\'s'} a traffic jam in ${ds}.`+(mins>=1?` Expect around ${mins} minute${mins>1?'s':''} of delay.`:'')
     :best.cat===1?`Careful, an accident has been reported ${ds} ahead.`
     :best.cat===8?`Watch out, the road is closed in ${ds}.`
     :best.cat===14?`There's a broken-down vehicle ${ds} ahead.`
     :best.cat===3?`Hazard reported ${ds} ahead, take care.`
-    :`Roadworks in ${ds}, a lane may be closed.`;
-  if(!s.a&&d<=3000){s.a=1;chime(true);say(line)}
-  else if(!s.b&&d<=700&&(best.cat===1||best.cat===6||best.cat===8)){s.b=1;s.a=1;chime(true);say(line)}}
+    :`Roadworks in ${ds}, a lane may be closed.`)}
 
 /* ---------- elke GPS-stap ---------- */
-let camWarned=null;
+const camState={},overEp={on:false,n:0,last:0,offSince:0};let camShown=null;
 function onFix(p,kmh,hdg){lastKmh=kmh;let onR=false;
   if(route&&route.steps.length){const b=locate(p);
     if(b.d<45){offCount=0;onR=true;lastI=b.i;along=route.cum[b.i]+b.t*(route.cum[b.i+1]-route.cum[b.i]);if(kmh>4||demo)hdg=pointAt(along).h}
@@ -478,18 +487,28 @@ function onFix(p,kmh,hdg){lastKmh=kmh;let onR=false;
   if(hdg!=null)heading=hdg;else if(pos&&dist(pos,p)>4)heading=bearing(pos,p);
   pos=p;$('spd').textContent=Math.round(kmh);
   fix={p:p.slice(),h:heading,v:kmh/3.6,t:performance.now(),along,onRoute:onR};
-  const L=typeof limit==='number'?limit:null,over=L&&kmh>L+3,sb=$('spdBox');
-  sb.classList.toggle('over',!!over);sb.style.setProperty('--f',Math.min(1,kmh/(L||130)));
+  const L=typeof limit==='number'?limit:null,over=!!(L&&kmh>L+3),sb=$('spdBox');
+  sb.classList.toggle('over',over);sb.style.setProperty('--f',Math.min(1,kmh/(L||130)));
   sb.style.setProperty('--ring',over?'#ff3b3b':L&&kmh>L*.92?'#ffa53b':'#2bd47d');
-  if(over&&Date.now()-beepAt>6000){beepAt=Date.now();chime(true);
-}
-  const all=[...cams.map(c=>c.p),...mine];let nd=1e9,n=null;for(const c of all){const d=dist(p,c);if(d<nd){nd=d;n=c}}
-  const cc=$('cam');if(n&&nd<1000){cc.classList.add('on');cc.classList.toggle('over',!!over);$('camDist').textContent='Flitser over '+fmtDist(nd);
-    $('camTxt').textContent=L?`Hier mag je ${L} km/u`:'Let op je snelheid';
-    const key=n.join(',');if(nd<500&&camWarned!==key){camWarned=key;chime(false);
-      say(pick([`Heads up, speed camera in ${sayDist(nd)}.`,`Speed camera coming up, about ${sayDist(nd)} ahead.`,`Psst, there's a speed camera in ${sayDist(nd)}.`])+(L?` Keep it at ${L}.`:''))}}
-  else{cc.classList.remove('on');if(n&&camWarned===n.join(',')&&nd>800)camWarned=null}
-  checkTraffic(p,over);fetchLimit(p);fetchCams(p);fetchIncidents(false)}
+  /* te hard: maximaal 2 piepjes per keer, de 2e een paar seconden later */
+  if(over){if(!overEp.on){overEp.on=true;overEp.n=0;overEp.last=0}overEp.offSince=0;
+    if(overEp.n<2&&Date.now()-overEp.last>4000){overEp.n++;overEp.last=Date.now();chime(true)}}
+  else if(overEp.on){if(!overEp.offSince)overEp.offSince=Date.now();else if(Date.now()-overEp.offSince>5000)overEp.on=false}
+  /* flitsers: melding op 2 km en op 1 km, elk maar één keer */
+  let nd=1e9,n=null;
+  for(const c of [...cams.map(c=>c.p),...mine]){const d=dist(p,c);
+    if(d>3000){delete camState[c.join(',')];continue}
+    if(d>150&&Math.abs(angDiff(heading,bearing(p,c)))>70)continue;
+    if(d<nd){nd=d;n=c}}
+  const cc=$('cam'),fillCam=()=>{cc.classList.toggle('over',over);$('camDist').textContent='Flitser over '+fmtDist(nd);
+    $('camTxt').textContent=L?`Hier mag je ${L} km/u`:'Let op je snelheid'};
+  if(n){const key=n.join(','),st=camState[key]=camState[key]||{};let stage=0;
+    if(isOn('cam')&&camShown===key)fillCam();
+    if(!st.a&&nd<=2050){st.a=1;stage=1}else if(!st.b&&nd<=1050){st.a=st.b=1;stage=2}
+    if(stage){camShown=key;fillCam();popup('cam');chime(false);
+      say(stage===1?pick([`Heads up, speed camera in ${sayDist(Math.min(2000,Math.round(nd/100)*100))}.`,`Speed camera coming up in about ${sayDist(Math.min(2000,Math.round(nd/100)*100))}.`])
+        :`Speed camera in ${sayDist(Math.min(1000,Math.round(nd/100)*100))}.`+(L?` Keep it at ${L}.`:''))}}
+  checkTraffic(p);fetchLimit(p);fetchCams(p);fetchIncidents(false)}
 
 function startLive(){if(!navigator.geolocation){setStatus('Je browser geeft geen locatie door.',9000);return}
   setStatus('Locatie zoeken…');let accWarned=0;
