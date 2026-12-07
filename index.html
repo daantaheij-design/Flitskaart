@@ -416,7 +416,7 @@ function updateNav(){if(!route||!route.steps.length)return;const next=route.step
 
 /* ---------- live verkeer via TomTom (gratis sleutel) ---------- */
 let tkey='',incidents=[],incAt=0,incBusy=false,incSaid={},trfMk=[];
-try{tkey=localStorage.getItem('flitskaart-tomtom')||''}catch(e){}
+const TKEY_DEFAULT='i181WG0F6qv9rl20bVHwMcEtxwmmcgFI';tkey=TKEY_DEFAULT;try{const v=localStorage.getItem('flitskaart-tomtom');if(v)tkey=v}catch(e){}
 const CAT={1:['Ongeluk','#ff3b3b'],3:['Gevaar','#ff7a3d'],6:['File','#ff7a3d'],7:['Rijstrook dicht','#a06bff'],8:['Weg afgesloten','#ff3b3b'],9:['Wegwerkzaamheden','#a06bff'],14:['Pechgeval','#ffb347']};
 const trafficGeo=()=>({type:'FeatureCollection',features:incidents.filter(i=>i.pts.length>1).map(i=>({type:'Feature',properties:{c:CAT[i.cat][1]},geometry:{type:'LineString',coordinates:i.pts.map(ll)}}))});
 function routeAt(p){const c=route.coords;let bd=1e9,at=null;for(let i=0;i<c.length-1;i++){const r=proj(p,c[i],c[i+1]);if(r.d<bd){bd=r.d;at=route.cum[i]+r.t*(route.cum[i+1]-route.cum[i])}}return bd<60?at:null}
